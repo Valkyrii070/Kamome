@@ -72,6 +72,8 @@ pub struct Photo {
     pub lat: Option<f64>,
     pub lon: Option<f64>,
     pub camera: String,
+    /// The nearest town to where it was taken, or empty.
+    pub place: String,
     /// The file's fingerprint: the same for two copies of one photo.
     pub hash: String,
     pub favorite: bool,
@@ -132,7 +134,8 @@ pub struct Filter {
     /// Only hidden photos, in place of everything but them.
     pub hidden: bool,
     pub kind: Option<Kind>,
-    /// Words to look for in the file name, the camera or an album's name.
+    /// Words to look for in the file name, the camera, the place or an
+    /// album's name.
     pub text: String,
     /// At most this many; 0 for all.
     pub limit: u32,
@@ -140,7 +143,7 @@ pub struct Filter {
 }
 
 const COLUMNS: &str = "p.id, p.path, p.name, p.kind, p.size, p.taken, p.taken_from, p.width, p.height,
-    p.orientation, p.lat, p.lon, p.camera, p.hash, p.favorite, p.hidden";
+    p.orientation, p.lat, p.lon, p.camera, p.hash, p.favorite, p.hidden, p.place";
 
 fn to_photo(r: &Row) -> rusqlite::Result<Photo> {
     Ok(Photo {
@@ -160,6 +163,7 @@ fn to_photo(r: &Row) -> rusqlite::Result<Photo> {
         hash: r.get(13)?,
         favorite: r.get(14)?,
         hidden: r.get(15)?,
+        place: r.get(16)?,
     })
 }
 
@@ -177,6 +181,18 @@ pub(crate) struct Seen<'a> {
     pub file_wall: i64,
 }
 
+/// Brings a library made by an earlier version up to date.
+fn upgrade(conn: &Connection) -> Result<()> {
+    let has = |column: &str| -> Result<bool> {
+        let mut st = conn.prepare("SELECT 1 FROM pragma_table_info('photo') WHERE name=?1")?;
+        Ok(st.exists(params![column])?)
+    };
+    if !has("place")? {
+        conn.execute_batch("ALTER TABLE photo ADD COLUMN place TEXT NOT NULL DEFAULT ''")?;
+    }
+    Ok(())
+}
+
 pub struct Store {
     conn: Connection,
 }
@@ -190,6 +206,7 @@ impl Store {
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(SCHEMA)?;
+        upgrade(&conn)?;
         Ok(Store { conn })
     }
 
@@ -197,6 +214,7 @@ impl Store {
         let conn = Connection::open_in_memory()?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(SCHEMA)?;
+        upgrade(&conn)?;
         Ok(Store { conn })
     }
 
@@ -290,25 +308,29 @@ impl Store {
             }
         };
         let m = seen.meta;
+        let place = match (m.lat, m.lon) {
+            (Some(lat), Some(lon)) => crate::place::name(lat, lon).unwrap_or_default(),
+            _ => String::new(),
+        };
         if let Some(id) = existing.or(moved) {
             self.conn.execute(
                 "UPDATE photo SET folder_id=?2, path=?3, name=?4, kind=?5, size=?6, mtime=?7, hash=?8, taken=?9,
-                 taken_from=?10, width=?11, height=?12, orientation=?13, lat=?14, lon=?15, camera=?16, missing=0
+                 taken_from=?10, width=?11, height=?12, orientation=?13, lat=?14, lon=?15, camera=?16, place=?17, missing=0
                  WHERE id=?1",
                 params![
                     id, seen.folder_id, seen.path, seen.name, seen.kind.as_str(), seen.size as i64, seen.mtime,
-                    seen.hash, taken, taken_from, m.width, m.height, m.orientation, m.lat, m.lon, m.camera
+                    seen.hash, taken, taken_from, m.width, m.height, m.orientation, m.lat, m.lon, m.camera, place
                 ],
             )?;
             return Ok(false);
         }
         self.conn.execute(
             "INSERT INTO photo(folder_id, path, name, kind, size, mtime, hash, taken, taken_from, width, height,
-                               orientation, lat, lon, camera)
-             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15)",
+                               orientation, lat, lon, camera, place)
+             VALUES (?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16)",
             params![
                 seen.folder_id, seen.path, seen.name, seen.kind.as_str(), seen.size as i64, seen.mtime, seen.hash,
-                taken, taken_from, m.width, m.height, m.orientation, m.lat, m.lon, m.camera
+                taken, taken_from, m.width, m.height, m.orientation, m.lat, m.lon, m.camera, place
             ],
         )?;
         Ok(true)
@@ -362,12 +384,12 @@ impl Store {
         if filter.favorites {
             sql.push_str(" AND p.favorite=1");
         }
-        // Every word must be found somewhere: in the name, the camera, or
-        // the name of an album the photo is in.
+        // Every word must be found somewhere: in the name, the camera, the
+        // place, or the name of an album the photo is in.
         for word in filter.text.split_whitespace() {
             let pattern = format!("%{}%", word.replace('\\', "\\\\").replace('%', "\\%").replace('_', "\\_"));
             add(
-                " AND (p.name LIKE ? ESCAPE '\\' OR p.camera LIKE ? ESCAPE '\\' OR p.id IN (SELECT ap.photo_id FROM album_photo ap JOIN album a ON a.id=ap.album_id WHERE a.name LIKE ? ESCAPE '\\'))",
+                " AND (p.name LIKE ? ESCAPE '\\' OR p.camera LIKE ? ESCAPE '\\' OR p.place LIKE ? ESCAPE '\\' OR p.id IN (SELECT ap.photo_id FROM album_photo ap JOIN album a ON a.id=ap.album_id WHERE a.name LIKE ? ESCAPE '\\'))",
                 Box::new(pattern),
                 &mut sql,
             );
@@ -391,6 +413,34 @@ impl Store {
     /// How many photos and videos are in the library, hidden ones aside.
     pub fn count(&self) -> Result<u32> {
         Ok(self.conn.query_row("SELECT COUNT(*) FROM photo WHERE missing=0 AND hidden=0", [], |r| r.get(0))?)
+    }
+
+    /// Each place photos were taken, the one with most photos first:
+    /// (place, how many, the newest photo there).
+    pub fn places(&self) -> Result<Vec<(String, u32, i64)>> {
+        let mut st = self.conn.prepare(
+            "SELECT place, COUNT(*), (SELECT q.id FROM photo q WHERE q.place=p.place AND q.missing=0 AND q.hidden=0
+                                      ORDER BY q.taken DESC, q.id DESC LIMIT 1)
+             FROM photo p WHERE missing=0 AND hidden=0 AND place<>'' GROUP BY place ORDER BY COUNT(*) DESC, place",
+        )?;
+        let rows = st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Gives a place name to photos that have coordinates but were recorded
+    /// before the engine knew place names. Returns how many it named.
+    pub(crate) fn name_places(&self) -> Result<u32> {
+        let mut st = self.conn.prepare("SELECT id, lat, lon FROM photo WHERE place='' AND lat IS NOT NULL AND lon IS NOT NULL")?;
+        let rows: Vec<(i64, f64, f64)> =
+            st.query_map([], |r| Ok((r.get(0)?, r.get(1)?, r.get(2)?)))?.collect::<rusqlite::Result<_>>()?;
+        let mut named = 0;
+        for (id, lat, lon) in rows {
+            if let Some(place) = crate::place::name(lat, lon) {
+                self.conn.execute("UPDATE photo SET place=?2 WHERE id=?1", params![id, place])?;
+                named += 1;
+            }
+        }
+        Ok(named)
     }
 
     /// Each year that has photos, newest first: (year, how many, a photo

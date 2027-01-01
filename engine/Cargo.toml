@@ -18,6 +18,7 @@ chrono = { version = "0.4", default-features = false, features = ["clock", "std"
 walkdir = "2"
 # Reads HEIC, the iPhone's usual photo format, through the system's libheif.
 libheif-rs = { version = "3.1", default-features = false, features = ["v1_17"], optional = true }
+reverse_geocoder = "4"
 
 [features]
 default = ["heic"]

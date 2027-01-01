@@ -324,7 +324,8 @@ fn thumbnails_are_made_upright_and_kept() {
     assert_eq!(thumbnail(cache.path(), &lake, 32).unwrap(), small);
     assert_eq!(std::fs::metadata(&small).unwrap().modified().unwrap(), stamp);
 
-    // A video has none yet; a file that is not really a picture fails cleanly.
+    // Something that is only named like a video, and a file that is not
+    // really a picture, both fail cleanly.
     assert!(matches!(thumbnail(cache.path(), &get("clip"), 64), Err(Error::Unsupported(_))));
     std::fs::write(dir.path().join("broken.jpg"), b"this is not a picture").unwrap();
     scan(&store, |_| {}).unwrap();
@@ -375,4 +376,77 @@ fn heic_photos_are_read_and_shown_upright() {
     std::fs::write(dir.path().join("fake.heic"), b"not a picture at all").unwrap();
     scan(&store, |_| {}).unwrap();
     assert!(matches!(thumbnail(cache.path(), &get("fake"), 64), Err(Error::Unsupported(_))));
+}
+
+/// A video's thumbnail is a frame from it. This needs the ffmpeg program,
+/// both to make the test video and to read it; without it the test says so
+/// and passes.
+#[test]
+fn a_video_gets_a_frame_as_its_thumbnail() {
+    use std::process::{Command, Stdio};
+    let (dir, cache) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let clip = dir.path().join("holiday.mp4");
+    let made = Command::new("ffmpeg")
+        .args(["-nostdin", "-v", "error", "-f", "lavfi", "-i", "color=c=red:s=320x240:d=2:r=10", "-c:v", "mpeg4", "-y"])
+        .arg(&clip)
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    if !made.map(|s| s.success()).unwrap_or(false) {
+        eprintln!("ffmpeg is not installed here: the video thumbnail was not tested");
+        return;
+    }
+    let store = Store::open_in_memory().unwrap();
+    store.add_folder(dir.path()).unwrap();
+    scan(&store, |_| {}).unwrap();
+    let video = store.photos(&Filter::default()).unwrap().remove(0);
+    assert_eq!(video.kind, Kind::Video);
+    let frame = thumbnail(cache.path(), &video, 128).unwrap();
+    let image = image::open(&frame).unwrap().to_rgb8();
+    assert_eq!(image.dimensions(), (128, 96));
+    let [r, g, b] = image.get_pixel(64, 48).0;
+    assert!(r > 180 && g < 80 && b < 80, "a red frame: {r} {g} {b}");
+    // Only the video itself is in its folder.
+    assert_eq!(walk(dir.path()), vec!["holiday.mp4"]);
+}
+
+/// A photo with coordinates gets the name of the nearest town, which can
+/// be searched for and listed. A library from before place names gets them
+/// at its next scan.
+#[test]
+fn photos_get_place_names() {
+    let dir = tempfile::tempdir().unwrap();
+    let chicago = About { taken: Some("2026:07:04 18:30:00"), place: Some((41.8827, -87.6233)), ..About::default() };
+    let paris = About { taken: Some("2026:05:01 09:00:00"), place: Some((48.8584, 2.2945)), ..About::default() };
+    common::jpeg(&dir.path().join("bean.jpg"), 40, 30, [200, 40, 40], &chicago);
+    common::jpeg(&dir.path().join("river.jpg"), 40, 30, [200, 40, 40], &chicago);
+    common::jpeg(&dir.path().join("tower.jpg"), 40, 30, [40, 40, 200], &paris);
+    common::jpeg(&dir.path().join("nowhere.jpg"), 40, 30, [40, 200, 40], &About::default());
+    let db = tempfile::tempdir().unwrap();
+    let file = db.path().join("library.db");
+    let store = Store::open(&file).unwrap();
+    store.add_folder(dir.path()).unwrap();
+    scan(&store, |_| {}).unwrap();
+
+    let places = store.places().unwrap();
+    assert_eq!(places.len(), 2);
+    assert!(places[0].0.starts_with("Chicago") && places[0].1 == 2, "{places:?}");
+    assert!(places[1].0.ends_with(", FR") && places[1].1 == 1, "{places:?}");
+    let found = store.photos(&Filter { text: "chicago".into(), ..Filter::default() }).unwrap();
+    assert_eq!(found.iter().map(|p| p.name.as_str()).collect::<Vec<_>>(), vec!["river.jpg", "bean.jpg"]);
+    let all = store.photos(&Filter::default()).unwrap();
+    assert_eq!(all.iter().find(|p| p.name == "nowhere.jpg").unwrap().place, "");
+
+    // As if recorded by the version before place names: the next scan
+    // fills them in, though no file changed.
+    drop(store);
+    let raw = rusqlite::Connection::open(&file).unwrap();
+    raw.execute("UPDATE photo SET place=''", []).unwrap();
+    drop(raw);
+    let store = Store::open(&file).unwrap();
+    assert!(store.places().unwrap().is_empty());
+    let report = scan(&store, |_| {}).unwrap();
+    assert_eq!((report.added, report.changed, report.unchanged), (0, 0, 4));
+    assert_eq!(store.places().unwrap().len(), 2);
 }

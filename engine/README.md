@@ -26,6 +26,10 @@ computer; it does no backup and talks to no server.
 - Finds files that are copies of one another.
 - Makes thumbnails for the grid, the right way up, in a cache folder.
 - Reads HEIC, the iPhone's usual format, through the system's libheif.
+- Shows a frame of each video, when the `ffmpeg` program is installed.
+- Names the place each photo was taken: the nearest town, its region and
+  country. This is worked out on your computer from a list of towns built
+  into the engine (from GeoNames); your coordinates are sent nowhere.
 
 ## What it never does
 
@@ -34,13 +38,14 @@ only places it writes are its own database and its thumbnail cache.
 
 ## What has and has not been tested
 
-Tested (`cargo test`, 11 tests) on folders of made-up photos: dates,
+Tested (`cargo test`, 14 tests) on folders of made-up photos: dates,
 places, sizes, orientation and cameras read from photos; a video's date; a
 file with no details; listing by date, kind and words; years and months;
 favourites, hidden photos and albums; memories and events; a photo moved,
 deleted, put back, edited and copied; two folders, one of them
 unreachable; links out of the folder; and thumbnails, including one turned
-upright; and two HEIC photos, one taken sideways, read and shown upright.
+upright; two HEIC photos, one taken sideways, read and shown upright; a
+frame taken from a video; and place names for Chicago, Paris and open sea.
 Each test also checks that nothing was written into the photo
 folder.
 
@@ -48,16 +53,14 @@ Also run by hand through `kamome-cli` on a sample folder.
 
 The HEIC test photos were made here with libheif's own encoder. A photo
 straight from an iPhone is built differently inside (in tiles, often with
-more colour depth), and has not been tried.
+more colour depth), and has not been tried. The test video is a two-second
+clip made with ffmpeg; a phone's video has not been tried either.
 
 Not tested: a real photo library, real photos from an iPhone or a camera,
 a library of many thousands of photos, and a folder on a network drive.
 
 ## Not built yet
 
-- Thumbnails for videos. They are listed and dated, but cannot be shown
-  yet.
-- Place names: a photo's position is read, but not turned into a town.
 - Watching folders for new photos; for now you scan.
 - Editing, backup, and import from an iPhone.
 
@@ -68,7 +71,8 @@ To read HEIC photos it uses libheif. On Ubuntu:
     sudo apt install libheif-dev libheif-plugin-libde265 pkg-config
 
 Without the second package, HEIC photos are still listed and dated but
-cannot be shown. To build with no HEIC support at all:
+cannot be shown. Videos are shown only if `ffmpeg` is installed
+(`sudo apt install ffmpeg`). To build with no HEIC support at all:
 `cargo build --no-default-features`.
 
 ## Try it
