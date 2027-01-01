@@ -25,6 +25,7 @@ computer; it does no backup and talks to no server.
 - Events: photos grouped into runs taken close together.
 - Finds files that are copies of one another.
 - Makes thumbnails for the grid, the right way up, in a cache folder.
+- Reads HEIC, the iPhone's usual format, through the system's libheif.
 
 ## What it never does
 
@@ -33,27 +34,42 @@ only places it writes are its own database and its thumbnail cache.
 
 ## What has and has not been tested
 
-Tested (`cargo test`, 10 tests) on folders of made-up photos: dates,
+Tested (`cargo test`, 11 tests) on folders of made-up photos: dates,
 places, sizes, orientation and cameras read from photos; a video's date; a
 file with no details; listing by date, kind and words; years and months;
 favourites, hidden photos and albums; memories and events; a photo moved,
 deleted, put back, edited and copied; two folders, one of them
 unreachable; links out of the folder; and thumbnails, including one turned
-upright. Each test also checks that nothing was written into the photo
+upright; and two HEIC photos, one taken sideways, read and shown upright.
+Each test also checks that nothing was written into the photo
 folder.
 
 Also run by hand through `kamome-cli` on a sample folder.
+
+The HEIC test photos were made here with libheif's own encoder. A photo
+straight from an iPhone is built differently inside (in tiles, often with
+more colour depth), and has not been tried.
 
 Not tested: a real photo library, real photos from an iPhone or a camera,
 a library of many thousands of photos, and a folder on a network drive.
 
 ## Not built yet
 
-- Thumbnails for HEIC photos (the iPhone's usual format) and for videos.
-  They are listed, dated and placed, but cannot be shown yet.
+- Thumbnails for videos. They are listed and dated, but cannot be shown
+  yet.
 - Place names: a photo's position is read, but not turned into a town.
 - Watching folders for new photos; for now you scan.
 - Editing, backup, and import from an iPhone.
+
+## What it needs
+
+To read HEIC photos it uses libheif. On Ubuntu:
+
+    sudo apt install libheif-dev libheif-plugin-libde265 pkg-config
+
+Without the second package, HEIC photos are still listed and dated but
+cannot be shown. To build with no HEIC support at all:
+`cargo build --no-default-features`.
 
 ## Try it
 

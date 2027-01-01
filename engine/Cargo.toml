@@ -16,6 +16,16 @@ image = { version = "0.25", default-features = false, features = ["jpeg", "png",
 sha2 = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
 walkdir = "2"
+# Reads HEIC, the iPhone's usual photo format, through the system's libheif.
+libheif-rs = { version = "3.1", default-features = false, features = ["v1_17"], optional = true }
+
+[features]
+default = ["heic"]
+# Needs libheif to build and run (on Ubuntu: libheif-dev, and
+# libheif-plugin-libde265 to read iPhone photos). Build with
+# --no-default-features to go without; HEIC photos are then listed and
+# dated but cannot be shown.
+heic = ["dep:libheif-rs"]
 
 [dev-dependencies]
 tempfile = "3"

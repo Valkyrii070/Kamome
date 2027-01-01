@@ -161,7 +161,7 @@ fn run() -> Result<(), Error> {
                     }
                 }
             }
-            println!("{made} thumbnails ready in {}; {skipped} cannot be shown yet (videos, HEIC); {failed} failed", cache.display());
+            println!("{made} thumbnails ready in {}; {skipped} cannot be shown yet (videos); {failed} failed", cache.display());
         }
         _ => {
             eprintln!("usage:\n  kamome-cli add <folder>\n  kamome-cli folders\n  kamome-cli scan\n  kamome-cli years\n  kamome-cli months <year>\n  kamome-cli list [YYYY[-MM[-DD]]] [words]\n  kamome-cli events [YYYY]\n  kamome-cli memories [YYYY-MM-DD]\n  kamome-cli albums\n  kamome-cli album-new <name>\n  kamome-cli album-add <album> <photo number>...\n  kamome-cli favorite <photo number>\n  kamome-cli duplicates\n  kamome-cli thumbs");
