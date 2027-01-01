@@ -20,7 +20,7 @@
 
 use chrono::{Local, NaiveDate};
 use kamome_engine::{scan, thumbnail, Error, Filter, Kind, Photo, Store};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 
 fn home() -> PathBuf {
     PathBuf::from(std::env::var("HOME").unwrap_or_else(|_| ".".into()))
@@ -124,6 +124,37 @@ fn run() -> Result<(), Error> {
                 println!("{count:>6}  {place}");
             }
         }
+        Some("sources") => {
+            for source in kamome_engine::import::sources(&kamome_engine::import::usual_places()) {
+                println!("{}  {}", source.name, source.path.display());
+            }
+        }
+        Some("import") if args.len() == 3 => {
+            let report = kamome_engine::import(&store, Path::new(&args[1]), Path::new(&args[2]), |_, _| {})?;
+            println!("{} copied, {} already in the library, {} failed", report.copied, report.already, report.failed);
+        }
+        Some("backup-add") if args.len() == 3 => {
+            let target = store.add_backup_target(&args[1], &args[2])?;
+            println!("backup {} set up: {} as {}", target.id, target.url, target.user);
+        }
+        Some("backup-list") => {
+            for target in store.backup_targets()? {
+                let (have, waiting) = (store.backed_up_count(target.id)?, store.not_backed_up(target.id)?.len());
+                println!("{:>3}  {} as {}: {have} backed up, {waiting} waiting", target.id, target.url, target.user);
+            }
+        }
+        Some("backup") => {
+            for target in store.backup_targets()? {
+                // The password is typed here each time and kept nowhere.
+                let password = rpassword::prompt_password(format!("Password for {} at {}: ", target.user, target.url))
+                    .map_err(|e| Error::Other(e.to_string()))?;
+                let report = kamome_engine::backup(&store, &target, &password, |_, _| true)?;
+                println!("{}: {} sent, {} already there, {} failed", target.url, report.sent, report.already, report.failed);
+                if let Some(why) = report.stopped {
+                    println!("  stopped early: {why}");
+                }
+            }
+        }
         Some("albums") => {
             for a in store.albums()? {
                 println!("{:<30} {} photos", a.name, a.count);
@@ -170,7 +201,7 @@ fn run() -> Result<(), Error> {
             println!("{made} thumbnails ready in {}; {skipped} cannot be shown here; {failed} failed", cache.display());
         }
         _ => {
-            eprintln!("usage:\n  kamome-cli add <folder>\n  kamome-cli folders\n  kamome-cli scan\n  kamome-cli years\n  kamome-cli months <year>\n  kamome-cli list [YYYY[-MM[-DD]]] [words]\n  kamome-cli events [YYYY]\n  kamome-cli memories [YYYY-MM-DD]\n  kamome-cli places\n  kamome-cli albums\n  kamome-cli album-new <name>\n  kamome-cli album-add <album> <photo number>...\n  kamome-cli favorite <photo number>\n  kamome-cli duplicates\n  kamome-cli thumbs");
+            eprintln!("usage:\n  kamome-cli add <folder>\n  kamome-cli folders\n  kamome-cli scan\n  kamome-cli years\n  kamome-cli months <year>\n  kamome-cli list [YYYY[-MM[-DD]]] [words]\n  kamome-cli events [YYYY]\n  kamome-cli memories [YYYY-MM-DD]\n  kamome-cli places\n  kamome-cli sources\n  kamome-cli import <from folder> <into library folder>\n  kamome-cli backup-add <https address> <user>\n  kamome-cli backup-list\n  kamome-cli backup\n  kamome-cli albums\n  kamome-cli album-new <name>\n  kamome-cli album-add <album> <photo number>...\n  kamome-cli favorite <photo number>\n  kamome-cli duplicates\n  kamome-cli thumbs");
             std::process::exit(2);
         }
     }

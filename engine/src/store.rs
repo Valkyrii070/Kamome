@@ -3,6 +3,7 @@
 //! photos, never the photos themselves.
 
 use crate::error::{Error, Result};
+use crate::backup::Target;
 use crate::meta::{Kind, Meta};
 use chrono::{DateTime, Datelike, NaiveDate};
 use rusqlite::{params, Connection, OptionalExtension, Row};
@@ -40,6 +41,17 @@ CREATE TABLE IF NOT EXISTS album (
   id INTEGER PRIMARY KEY,
   name TEXT NOT NULL UNIQUE,
   created INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS backup_target (
+  id INTEGER PRIMARY KEY,
+  url TEXT NOT NULL UNIQUE,
+  user TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS backed_up (
+  target_id INTEGER NOT NULL REFERENCES backup_target(id),
+  hash TEXT NOT NULL,
+  remote TEXT NOT NULL,
+  PRIMARY KEY (target_id, hash)
 );
 CREATE TABLE IF NOT EXISTS album_photo (
   album_id INTEGER NOT NULL REFERENCES album(id),
@@ -413,6 +425,69 @@ impl Store {
     /// How many photos and videos are in the library, hidden ones aside.
     pub fn count(&self) -> Result<u32> {
         Ok(self.conn.query_row("SELECT COUNT(*) FROM photo WHERE missing=0 AND hidden=0", [], |r| r.get(0))?)
+    }
+
+    // ----- backup -----
+
+    /// Keeps a server to back up to. The password is not kept here.
+    pub fn add_backup_target(&self, url: &str, user: &str) -> Result<Target> {
+        let url = crate::backup::check_address(url)?.to_string();
+        let url = url.trim_end_matches('/').to_string();
+        if user.trim().is_empty() {
+            return Err(Error::Other("a user name is needed".into()));
+        }
+        self.conn.execute("INSERT INTO backup_target(url, user) VALUES (?1, ?2)", params![url, user.trim()]).map_err(|e| {
+            match e.sqlite_error_code() {
+                Some(rusqlite::ErrorCode::ConstraintViolation) => Error::Other("that server is already set up".into()),
+                _ => e.into(),
+            }
+        })?;
+        Ok(Target { id: self.conn.last_insert_rowid(), url, user: user.trim().to_string() })
+    }
+
+    pub fn backup_targets(&self) -> Result<Vec<Target>> {
+        let mut st = self.conn.prepare("SELECT id, url, user FROM backup_target ORDER BY id")?;
+        let rows = st.query_map([], |r| Ok(Target { id: r.get(0)?, url: r.get(1)?, user: r.get(2)? }))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// Forgets a server and what was sent to it. Nothing on the server is
+    /// touched.
+    pub fn remove_backup_target(&self, id: i64) -> Result<()> {
+        self.conn.execute("DELETE FROM backed_up WHERE target_id=?1", params![id])?;
+        self.conn.execute("DELETE FROM backup_target WHERE id=?1", params![id])?;
+        Ok(())
+    }
+
+    /// Photos in the library that this server does not have, oldest first.
+    /// Hidden photos are backed up too.
+    pub fn not_backed_up(&self, target: i64) -> Result<Vec<Photo>> {
+        let sql = format!(
+            "SELECT {COLUMNS} FROM photo p WHERE p.missing=0
+             AND p.hash NOT IN (SELECT hash FROM backed_up WHERE target_id=?1) ORDER BY p.taken, p.id"
+        );
+        let mut st = self.conn.prepare(&sql)?;
+        let rows = st.query_map(params![target], to_photo)?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
+    }
+
+    /// How many of the library's photos this server has.
+    pub fn backed_up_count(&self, target: i64) -> Result<u32> {
+        Ok(self.conn.query_row(
+            "SELECT COUNT(*) FROM photo p WHERE p.missing=0 AND p.hash IN (SELECT hash FROM backed_up WHERE target_id=?1)",
+            params![target],
+            |r| r.get(0),
+        )?)
+    }
+
+    pub(crate) fn mark_backed_up(&self, target: i64, hash: &str, remote: &str) -> Result<()> {
+        self.conn.execute("INSERT OR REPLACE INTO backed_up(target_id, hash, remote) VALUES (?1,?2,?3)", params![target, hash, remote])?;
+        Ok(())
+    }
+
+    /// Whether the library has, or once had, a file with this fingerprint.
+    pub(crate) fn knows(&self, hash: &str) -> Result<bool> {
+        Ok(self.conn.prepare("SELECT 1 FROM photo WHERE hash=?1")?.exists(params![hash])?)
     }
 
     /// Each place photos were taken, the one with most photos first:

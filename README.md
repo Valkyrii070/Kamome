@@ -9,18 +9,22 @@ choose. Kamome means seagull. It is one of a family with
 ## Where it stands
 
 - `engine/`: the photo library, in Rust. It finds the photos and videos in
-  your folders, reads when and where each was taken, and keeps albums and
-  favourites. It is tested against made-up photos; it has not been run on
-  a real library yet. See `engine/README.md`.
+  your folders, reads when and where each was taken, names the place,
+  keeps albums and favourites, imports from a phone or folder, and backs
+  up to Nextcloud or your own server. It is tested against made-up photos
+  and a test server; it has not been run on a real library, a real iPhone
+  or a real Nextcloud yet. See `engine/README.md`.
 - The app (GTK4 and libadwaita) comes next.
-- Backup (Google Drive, OneDrive, Nextcloud, your own server) and import
-  from an iPhone come after that.
+- Backup to Google Drive and OneDrive is not built: each needs the app
+  registered with Google or Microsoft first.
 
-## Your photos are only read
+## Your photos are safe
 
 The engine never changes, moves or deletes anything in your photo folders.
-What it knows about your photos is kept in a database of its own, and
-thumbnails in a cache folder of its own.
+The one thing it writes there is a new photo you import, and it never
+writes over a file to do it. Import only reads the phone. Backup only adds
+to the server. What the engine knows about your photos is kept in a
+database of its own, and thumbnails in a cache folder of its own.
 
 ## Licence
 
