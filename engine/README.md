@@ -30,6 +30,14 @@ computer; it does no backup and talks to no server.
 - Names the place each photo was taken: the nearest town, its region and
   country. This is worked out on your computer from a list of towns built
   into the engine (from GeoNames); your coordinates are sent nowhere.
+- Imports from a phone, camera or any folder: copies what the library has
+  never had into a folder for its year and month. The phone is only read.
+  A photo you removed from the library does not come back. No file in the
+  library is ever written over.
+- Backs up to Nextcloud or any other WebDAV server of yours. Each photo is
+  sent once; nothing on the server is changed or deleted. The address
+  must be https. The password is asked for each run and never stored by
+  the engine.
 
 ## What it never does
 
@@ -38,7 +46,7 @@ only places it writes are its own database and its thumbnail cache.
 
 ## What has and has not been tested
 
-Tested (`cargo test`, 14 tests) on folders of made-up photos: dates,
+Tested (`cargo test`, 23 tests) on folders of made-up photos: dates,
 places, sizes, orientation and cameras read from photos; a video's date; a
 file with no details; listing by date, kind and words; years and months;
 favourites, hidden photos and albums; memories and events; a photo moved,
@@ -49,7 +57,14 @@ frame taken from a video; and place names for Chicago, Paris and open sea.
 Each test also checks that nothing was written into the photo
 folder.
 
+Import is tested on made-up phone folders, and backup against a small
+WebDAV server that runs inside the test: wrong password, a full server,
+stopping part way, a name already taken on the server.
+
 Also run by hand through `kamome-cli` on a sample folder.
+
+Not tried: a real iPhone plugged in (how GNOME shows it is taken from its
+documentation, not seen), and a real Nextcloud server.
 
 The HEIC test photos were made here with libheif's own encoder. A photo
 straight from an iPhone is built differently inside (in tiles, often with
@@ -61,8 +76,11 @@ a library of many thousands of photos, and a folder on a network drive.
 
 ## Not built yet
 
+- Backup to Google Drive and OneDrive. Both need the app to be registered
+  with Google and Microsoft first, which only the project's owner can do.
+- Getting photos back from a backup.
 - Watching folders for new photos; for now you scan.
-- Editing, backup, and import from an iPhone.
+- Editing.
 
 ## What it needs
 

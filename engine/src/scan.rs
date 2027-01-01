@@ -29,7 +29,7 @@ pub struct ScanReport {
 
 /// The file's fingerprint, read in pieces so a large video does not have
 /// to fit in memory.
-fn fingerprint(path: &Path) -> std::io::Result<String> {
+pub(crate) fn fingerprint(path: &Path) -> std::io::Result<String> {
     let mut file = File::open(path)?;
     let mut hasher = Sha256::new();
     let mut buffer = vec![0u8; 1 << 16];
