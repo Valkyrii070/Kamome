@@ -1,0 +1,21 @@
+[package]
+name = "kamome-engine"
+version = "0.1.0"
+edition = "2021"
+description = "The photo library behind Kamome: finds your photos, reads when and where they were taken, and keeps albums."
+license = "GPL-3.0-or-later"
+
+[[bin]]
+name = "kamome-cli"
+path = "src/bin/kamome.rs"
+
+[dependencies]
+rusqlite = { version = "0.32", features = ["bundled"] }
+kamadak-exif = "0.6"
+image = { version = "0.25", default-features = false, features = ["jpeg", "png", "webp", "gif", "tiff"] }
+sha2 = "0.10"
+chrono = { version = "0.4", default-features = false, features = ["clock", "std"] }
+walkdir = "2"
+
+[dev-dependencies]
+tempfile = "3"
