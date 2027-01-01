@@ -13,8 +13,14 @@ jobs:
         working-directory: engine
     steps:
       - uses: actions/checkout@v4
+      - name: Install libheif, to read HEIC photos
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends libheif-dev libheif-plugin-libde265 pkg-config
       - uses: dtolnay/rust-toolchain@stable
         with:
           components: clippy
       - run: cargo test --all-targets
       - run: cargo clippy --all-targets -- -D warnings
+      - name: Also without HEIC support
+        run: cargo test --all-targets --no-default-features

@@ -30,18 +30,8 @@ fn upright(image: DynamicImage, orientation: u8) -> DynamicImage {
     }
 }
 
-/// The photo's thumbnail, no larger than `size` on its longer side, made
-/// now if it is not in the cache yet. Videos, and photo formats this
-/// engine has no reader for (HEIC, for now), give `Error::Unsupported`.
-pub fn thumbnail(cache: &Path, photo: &Photo, size: u32) -> Result<PathBuf> {
-    let size = size.clamp(32, 4096);
-    let out = thumbnail_path(cache, photo, size);
-    if out.is_file() {
-        return Ok(out);
-    }
-    if photo.kind == Kind::Video {
-        return Err(Error::Unsupported("videos have no thumbnail yet".into()));
-    }
+/// Reads a photo in one of the formats the image library knows.
+fn read_picture(photo: &Photo) -> Result<DynamicImage> {
     let mut reader = ImageReader::open(&photo.path)
         .map_err(|e| Error::Io(format!("{}: {e}", photo.path)))?
         .with_guessed_format()
@@ -52,10 +42,36 @@ pub fn thumbnail(cache: &Path, photo: &Photo, size: u32) -> Result<PathBuf> {
     limits.max_image_width = Some(40_000);
     limits.max_image_height = Some(40_000);
     reader.limits(limits);
-    let image = reader.decode().map_err(|e| match e {
+    reader.decode().map_err(|e| match e {
         image::ImageError::Unsupported(_) => Error::Unsupported(format!("{} is in a format that cannot be shown yet", photo.name)),
         other => Error::Io(format!("{}: {other}", photo.name)),
-    })?;
+    })
+}
+
+/// The photo's thumbnail, no larger than `size` on its longer side, made
+/// now if it is not in the cache yet. Videos, and photo formats this
+/// engine has no reader for, give `Error::Unsupported`.
+pub fn thumbnail(cache: &Path, photo: &Photo, size: u32) -> Result<PathBuf> {
+    let size = size.clamp(32, 4096);
+    let out = thumbnail_path(cache, photo, size);
+    if out.is_file() {
+        return Ok(out);
+    }
+    if photo.kind == Kind::Video {
+        return Err(Error::Unsupported("videos have no thumbnail yet".into()));
+    }
+    let source = Path::new(&photo.path);
+    let image = if crate::heic::is_heic(source) {
+        if !source.is_file() {
+            return Err(Error::Io(format!("{} is no longer there", photo.path)));
+        }
+        let picture = crate::heic::decode(source).ok_or_else(|| {
+            Error::Unsupported(format!("{} is a HEIC photo, which this computer cannot show yet", photo.name))
+        })?;
+        DynamicImage::ImageRgb8(picture)
+    } else {
+        read_picture(photo)?
+    };
     let small = upright(image.thumbnail(size, size), photo.orientation).to_rgb8();
     if let Some(dir) = out.parent() {
         std::fs::create_dir_all(dir)?;

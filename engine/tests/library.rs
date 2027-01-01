@@ -335,3 +335,44 @@ fn thumbnails_are_made_upright_and_kept() {
     assert_eq!(names.len(), 10, "{names:?}");
     assert!(names.iter().all(|n| !n.contains(".part")));
 }
+
+/// HEIC is the iPhone's usual format. The two test photos were made from
+/// the same kind of made-up picture as the others; one was "taken" with
+/// the camera on its side.
+#[cfg(feature = "heic")]
+#[test]
+fn heic_photos_are_read_and_shown_upright() {
+    let (dir, cache) = (tempfile::tempdir().unwrap(), tempfile::tempdir().unwrap());
+    let fixtures = Path::new(env!("CARGO_MANIFEST_DIR")).join("tests/fixtures");
+    std::fs::copy(fixtures.join("upright.heic"), dir.path().join("IMG_1001.HEIC")).unwrap();
+    std::fs::copy(fixtures.join("sideways.heic"), dir.path().join("IMG_1002.heic")).unwrap();
+    let store = Store::open_in_memory().unwrap();
+    store.add_folder(dir.path()).unwrap();
+    assert_eq!(scan(&store, |_| {}).unwrap().added, 2);
+    let get = |name: &str| store.photos(&Filter { text: name.into(), ..Filter::default() }).unwrap().remove(0);
+
+    let flat = get("IMG_1001");
+    assert_eq!((flat.taken, flat.taken_from.as_str()), (wall(2026, 8, 15, 14, 5), "exif"));
+    assert_eq!(flat.camera, "Apple iPhone 15");
+    assert!((flat.lat.unwrap() - 41.8781).abs() < 0.001 && (flat.lon.unwrap() + 87.6298).abs() < 0.001);
+    assert_eq!((flat.width, flat.height, flat.orientation), (64, 48, 1));
+    let small = thumbnail(cache.path(), &flat, 32).unwrap();
+    let image = image::open(&small).unwrap().to_rgb8();
+    assert_eq!(image.dimensions(), (32, 24));
+    let bright = |image: &image::RgbImage, x, y| image.get_pixel(x, y).0.iter().all(|c| *c > 180);
+    assert!(bright(&image, 16, 2) && !bright(&image, 16, 20), "the strip is along the top");
+
+    // Taken sideways: it is as tall as the other is wide, and it is turned
+    // once, not twice. The strip ends up on the right.
+    let side = get("IMG_1002");
+    assert_eq!((side.width, side.height, side.orientation), (48, 64, 1));
+    let turned = thumbnail(cache.path(), &side, 64).unwrap();
+    let image = image::open(&turned).unwrap().to_rgb8();
+    assert_eq!(image.dimensions(), (48, 64));
+    assert!(bright(&image, 44, 32) && !bright(&image, 4, 32), "the strip is on the right");
+
+    // Something that is only named like a HEIC photo fails cleanly.
+    std::fs::write(dir.path().join("fake.heic"), b"not a picture at all").unwrap();
+    scan(&store, |_| {}).unwrap();
+    assert!(matches!(thumbnail(cache.path(), &get("fake"), 64), Err(Error::Unsupported(_))));
+}

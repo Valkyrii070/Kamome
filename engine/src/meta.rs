@@ -158,7 +158,11 @@ pub fn read(path: &Path, kind: Kind) -> Meta {
         }
         return meta;
     }
+    let heic = crate::heic::is_heic(path);
     if let Ok((w, h)) = image::image_dimensions(path) {
+        meta.width = w;
+        meta.height = h;
+    } else if let Some((w, h)) = heic.then(|| crate::heic::dimensions(path)).flatten() {
         meta.width = w;
         meta.height = h;
     }
@@ -172,7 +176,9 @@ pub fn read(path: &Path, kind: Kind) -> Meta {
             break;
         }
     }
-    if let Some(o) = get(Tag::Orientation).and_then(|v| v.get_uint(0)) {
+    // A HEIC picture is turned as it is read (see `heic`), so its
+    // orientation is always "upright" here.
+    if let Some(o) = get(Tag::Orientation).and_then(|v| v.get_uint(0)).filter(|_| !heic) {
         if (1..=8).contains(&o) {
             meta.orientation = o as u8;
         }

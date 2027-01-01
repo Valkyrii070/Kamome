@@ -7,6 +7,7 @@
 //! separate cache folder.
 
 pub mod error;
+mod heic;
 pub mod meta;
 pub mod scan;
 pub mod store;
