@@ -1,0 +1,11 @@
+[Desktop Entry]
+Type=Application
+Name=Kamome
+GenericName=Photos
+Comment=Your photo library, with backup to your own server
+Exec=kamome
+Icon=io.github.valkyrii070.Kamome
+Terminal=false
+Categories=GNOME;GTK;Graphics;Photography;Viewer;
+StartupNotify=true
+DBusActivatable=false

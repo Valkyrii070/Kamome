@@ -30,6 +30,8 @@ computer; it does no backup and talks to no server.
 - Names the place each photo was taken: the nearest town, its region and
   country. This is worked out on your computer from a list of towns built
   into the engine (from GeoNames); your coordinates are sent nowhere.
+  It is the nearest town centre, so in a big city it can be a neighbouring
+  suburb: a photo at the Eiffel Tower is named Neuilly-sur-Seine.
 - Imports from a phone, camera or any folder: copies what the library has
   never had into a folder for its year and month. The phone is only read.
   A photo you removed from the library does not come back. No file in the
