@@ -1,0 +1,228 @@
+/* Kamome: a tinted window, a white sheet of photos, pills and islands.
+   Teal is Kamome's own colour; light or dark follows the system. */
+
+window.kamome {
+  background-color: mix(@window_bg_color, @accent_bg_color, 0.12);
+}
+window.kamome headerbar {
+  background: none;
+  box-shadow: none;
+  border: none;
+}
+window.kamome overlay-split-view > widget,
+window.kamome toolbarview,
+window.kamome searchbar > revealer > box,
+window.kamome viewport {
+  background: none;
+  box-shadow: none;
+  border: none;
+}
+
+/* Sidebar */
+.kamome-sidebar {
+  background-color: alpha(@view_bg_color, 0.35);
+  padding-bottom: 10px;
+}
+.kamome-sidebar.solid {
+  background-color: mix(@window_bg_color, @accent_bg_color, 0.12);
+}
+.kamome-brand {
+  font-weight: 800;
+  font-size: 1.1em;
+  margin-left: 6px;
+}
+button.kamome-import {
+  border-radius: 16px;
+  padding: 8px 18px;
+  font-weight: 700;
+  background-color: mix(@view_bg_color, @accent_bg_color, 0.22);
+}
+.kamome-island {
+  background-color: @view_bg_color;
+  border-radius: 18px;
+  padding: 10px 10px 10px 12px;
+  margin: 4px 10px;
+  box-shadow: 0 1px 3px alpha(black, 0.06);
+}
+button.kamome-backup {
+  font-weight: normal;
+}
+.kamome-year {
+  font-weight: 800;
+  font-size: 1.05em;
+}
+button.kamome-month {
+  border-radius: 10px;
+  padding: 3px 0;
+  min-height: 0;
+  font-size: 0.85em;
+  font-weight: 600;
+  background: none;
+  box-shadow: none;
+}
+button.kamome-month.has {
+  background-color: mix(@view_bg_color, @accent_bg_color, 0.16);
+}
+button.kamome-month.selected {
+  background-color: @accent_bg_color;
+  color: white;
+}
+button.kamome-nav {
+  border-radius: 12px;
+  margin: 0 10px;
+  padding: 6px 10px;
+  font-weight: 600;
+}
+button.kamome-nav.selected {
+  background-color: mix(@view_bg_color, @accent_bg_color, 0.20);
+}
+.kamome-section {
+  font-size: 0.85em;
+  font-weight: 700;
+  opacity: 0.7;
+  margin: 10px 20px 2px 20px;
+}
+.kamome-small {
+  font-size: 0.85em;
+  opacity: 0.72;
+}
+
+/* Header */
+.kamome-title {
+  font-weight: 800;
+  font-size: 1.3em;
+}
+.kamome-subtitle {
+  font-size: 1.3em;
+  opacity: 0.75;
+}
+.kamome-switcher {
+  background-color: @view_bg_color;
+  border-radius: 999px;
+  padding: 3px;
+}
+.kamome-switcher button {
+  border-radius: 999px;
+  padding: 2px 12px;
+  min-height: 24px;
+  font-size: 0.9em;
+  font-weight: 600;
+  background: none;
+  box-shadow: none;
+}
+.kamome-switcher button:checked {
+  background-color: @accent_bg_color;
+  color: white;
+}
+
+/* The sheet of photos */
+.kamome-sheet {
+  background-color: @view_bg_color;
+  border-radius: 18px;
+  margin: 0 10px 10px 4px;
+}
+.kamome-content {
+  padding: 10px 14px 24px 14px;
+}
+.kamome-heading {
+  margin: 10px 2px 2px 2px;
+}
+.kamome-heading-title {
+  font-weight: 800;
+  font-size: 1.1em;
+}
+button.kamome-tile,
+button.kamome-card {
+  padding: 0;
+  border-radius: 8px;
+  background: none;
+  box-shadow: none;
+  min-height: 0;
+  min-width: 0;
+}
+button.kamome-card {
+  border-radius: 16px;
+}
+button.kamome-tile:hover,
+button.kamome-card:hover {
+  filter: brightness(1.06);
+}
+button.kamome-tile:focus-visible,
+button.kamome-card:focus-visible {
+  outline: 3px solid @accent_bg_color;
+  outline-offset: -3px;
+}
+.kamome-blank {
+  background-color: mix(@view_bg_color, @accent_bg_color, 0.14);
+}
+.kamome-blank.kamome-broken {
+  background-color: alpha(@view_fg_color, 0.10);
+}
+.kamome-badge {
+  background-color: alpha(black, 0.55);
+  color: white;
+  border-radius: 999px;
+  padding: 4px;
+  margin: 6px;
+  -gtk-icon-size: 12px;
+}
+.kamome-chip {
+  background-color: @view_bg_color;
+  border-radius: 12px;
+  padding: 5px 12px;
+  margin: 10px;
+}
+.kamome-chip-title {
+  font-weight: 700;
+}
+button.kamome-pill {
+  border-radius: 999px;
+  padding: 2px 12px;
+  min-height: 24px;
+  font-size: 0.85em;
+  font-weight: 600;
+}
+
+/* One photo */
+.kamome-viewer {
+  margin: 0 10px 10px 4px;
+}
+.kamome-stage {
+  background-color: mix(@view_bg_color, @accent_bg_color, 0.10);
+  border-radius: 18px;
+}
+.kamome-stage picture {
+  margin: 8px;
+}
+button.kamome-step {
+  margin: 14px;
+}
+.kamome-info {
+  background-color: @view_bg_color;
+  border-radius: 18px;
+  padding: 16px;
+}
+.kamome-popover {
+  padding: 6px;
+}
+
+/* Dialogs */
+.kamome-dialog {
+  padding: 6px 20px 20px 20px;
+}
+.kamome-note {
+  background-color: mix(@view_bg_color, @accent_bg_color, 0.10);
+  border-radius: 14px;
+  padding: 12px 14px;
+  font-size: 0.9em;
+}
+
+window.kamome flowboxchild {
+  padding: 0;
+  border-radius: 8px;
+}
+
+button.kamome-heart:checked {
+  color: #e01b24;
+  background-color: alpha(#e01b24, 0.14);
+}

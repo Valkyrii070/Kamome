@@ -215,6 +215,8 @@ impl Store {
             std::fs::create_dir_all(dir)?;
         }
         let conn = Connection::open(path)?;
+        // The app reads while a scan or an import writes: wait rather than fail.
+        conn.busy_timeout(std::time::Duration::from_secs(10))?;
         conn.pragma_update(None, "journal_mode", "WAL")?;
         conn.pragma_update(None, "foreign_keys", "ON")?;
         conn.execute_batch(SCHEMA)?;
@@ -675,6 +677,13 @@ impl Store {
             .query_row("SELECT 1 FROM album WHERE name=?1 COLLATE NOCASE AND id<>?2", params![name, except], |_| Ok(()))
             .optional()?
             .is_some())
+    }
+
+    /// The albums a photo is in.
+    pub fn albums_of(&self, photo: i64) -> Result<Vec<i64>> {
+        let mut st = self.conn.prepare("SELECT album_id FROM album_photo WHERE photo_id=?1 ORDER BY album_id")?;
+        let rows = st.query_map(params![photo], |r| r.get(0))?;
+        Ok(rows.collect::<rusqlite::Result<_>>()?)
     }
 
     pub fn create_album(&self, name: &str) -> Result<Album> {

@@ -14,7 +14,10 @@ choose. Kamome means seagull. It is one of a family with
   up to Nextcloud or your own server. It is tested against made-up photos
   and a test server; it has not been run on a real library, a real iPhone
   or a real Nextcloud yet. See `engine/README.md`.
-- The app (GTK4 and libadwaita) comes next.
+- `app/`: the window, in GTK4 and libadwaita: the library by day, year,
+  month and event, one photo with its details, favourites, albums,
+  memories, search, import and backup. It has been run on a virtual
+  display only, not yet on a real desktop. See `app/README.md`.
 - Backup to Google Drive and OneDrive is not built: each needs the app
   registered with Google or Microsoft first.
 
