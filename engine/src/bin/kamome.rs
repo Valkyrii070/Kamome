@@ -32,7 +32,8 @@ fn show(p: &Photo) {
     let mark = if p.favorite { " *" } else { "" };
     let kind = if p.kind == Kind::Video { " (video)" } else { "" };
     let sure = if p.taken_from == "file" { " (file date)" } else { "" };
-    println!("{:>5}  {when}{sure}  {:<28} {size:<11} {}{kind}{mark}", p.id, p.name, p.camera);
+    let place = if p.place.is_empty() { String::new() } else { format!("  [{}]", p.place) };
+    println!("{:>5}  {when}{sure}  {:<28} {size:<11} {}{kind}{mark}{place}", p.id, p.name, p.camera);
 }
 
 /// A year, a month or a day, as the first and last day it covers.
@@ -118,6 +119,11 @@ fn run() -> Result<(), Error> {
                 println!("{} ({} {} ago): {} photos", m.year, m.years_ago, if m.years_ago == 1 { "year" } else { "years" }, m.photos.len());
             }
         }
+        Some("places") => {
+            for (place, count, _) in store.places()? {
+                println!("{count:>6}  {place}");
+            }
+        }
         Some("albums") => {
             for a in store.albums()? {
                 println!("{:<30} {} photos", a.name, a.count);
@@ -161,10 +167,10 @@ fn run() -> Result<(), Error> {
                     }
                 }
             }
-            println!("{made} thumbnails ready in {}; {skipped} cannot be shown yet (videos); {failed} failed", cache.display());
+            println!("{made} thumbnails ready in {}; {skipped} cannot be shown here; {failed} failed", cache.display());
         }
         _ => {
-            eprintln!("usage:\n  kamome-cli add <folder>\n  kamome-cli folders\n  kamome-cli scan\n  kamome-cli years\n  kamome-cli months <year>\n  kamome-cli list [YYYY[-MM[-DD]]] [words]\n  kamome-cli events [YYYY]\n  kamome-cli memories [YYYY-MM-DD]\n  kamome-cli albums\n  kamome-cli album-new <name>\n  kamome-cli album-add <album> <photo number>...\n  kamome-cli favorite <photo number>\n  kamome-cli duplicates\n  kamome-cli thumbs");
+            eprintln!("usage:\n  kamome-cli add <folder>\n  kamome-cli folders\n  kamome-cli scan\n  kamome-cli years\n  kamome-cli months <year>\n  kamome-cli list [YYYY[-MM[-DD]]] [words]\n  kamome-cli events [YYYY]\n  kamome-cli memories [YYYY-MM-DD]\n  kamome-cli places\n  kamome-cli albums\n  kamome-cli album-new <name>\n  kamome-cli album-add <album> <photo number>...\n  kamome-cli favorite <photo number>\n  kamome-cli duplicates\n  kamome-cli thumbs");
             std::process::exit(2);
         }
     }

@@ -48,9 +48,65 @@ fn read_picture(photo: &Photo) -> Result<DynamicImage> {
     })
 }
 
+/// A frame from near the start of a video, made by the `ffmpeg` program
+/// when this computer has it. Without it, videos have no thumbnail.
+fn video_frame(photo: &Photo, size: u32, out: &Path) -> Result<PathBuf> {
+    use std::process::{Command, Stdio};
+    use std::time::{Duration, Instant};
+    if !Path::new(&photo.path).is_file() {
+        return Err(Error::Io(format!("{} is no longer there", photo.path)));
+    }
+    if let Some(dir) = out.parent() {
+        std::fs::create_dir_all(dir)?;
+    }
+    let part = out.with_extension(format!("part{}.jpg", std::process::id()));
+    // No larger than `size` on the longer side, and never enlarged.
+    let fit = format!("scale='min({size},iw)':'min({size},ih)':force_original_aspect_ratio=decrease");
+    // A second in, past the black frame many clips open on; a clip shorter
+    // than that gives nothing there, so its first frame is taken.
+    for start in ["1", "0"] {
+        let _ = std::fs::remove_file(&part);
+        let started = Command::new("ffmpeg")
+            .args(["-nostdin", "-v", "error", "-ss", start, "-i"])
+            .arg(&photo.path)
+            .args(["-frames:v", "1", "-vf", &fit, "-q:v", "4", "-f", "image2", "-y"])
+            .arg(&part)
+            .stdin(Stdio::null())
+            .stdout(Stdio::null())
+            .stderr(Stdio::null())
+            .spawn();
+        let mut child = match started {
+            Ok(child) => child,
+            Err(_) => return Err(Error::Unsupported("videos need ffmpeg installed to be shown".into())),
+        };
+        // A damaged file must not hold things up for ever.
+        let began = Instant::now();
+        let finished = loop {
+            match child.try_wait() {
+                Ok(Some(status)) => break status.success(),
+                Ok(None) if began.elapsed() > Duration::from_secs(30) => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    break false;
+                }
+                Ok(None) => std::thread::sleep(Duration::from_millis(20)),
+                Err(_) => break false,
+            }
+        };
+        let made = finished && std::fs::metadata(&part).map(|m| m.len() > 0).unwrap_or(false);
+        if made {
+            std::fs::rename(&part, out)?;
+            return Ok(out.to_path_buf());
+        }
+    }
+    let _ = std::fs::remove_file(&part);
+    Err(Error::Unsupported(format!("{} could not be read as a video", photo.name)))
+}
+
 /// The photo's thumbnail, no larger than `size` on its longer side, made
-/// now if it is not in the cache yet. Videos, and photo formats this
-/// engine has no reader for, give `Error::Unsupported`.
+/// now if it is not in the cache yet. For a video it is a frame from near
+/// its start. A photo format this engine has no reader for, or a video on
+/// a computer without ffmpeg, gives `Error::Unsupported`.
 pub fn thumbnail(cache: &Path, photo: &Photo, size: u32) -> Result<PathBuf> {
     let size = size.clamp(32, 4096);
     let out = thumbnail_path(cache, photo, size);
@@ -58,7 +114,7 @@ pub fn thumbnail(cache: &Path, photo: &Photo, size: u32) -> Result<PathBuf> {
         return Ok(out);
     }
     if photo.kind == Kind::Video {
-        return Err(Error::Unsupported("videos have no thumbnail yet".into()));
+        return video_frame(photo, size, &out);
     }
     let source = Path::new(&photo.path);
     let image = if crate::heic::is_heic(source) {

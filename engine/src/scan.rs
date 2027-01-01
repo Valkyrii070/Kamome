@@ -134,5 +134,7 @@ pub fn scan(store: &Store, mut progress: impl FnMut(u32)) -> Result<ScanReport> 
             Ok(())
         })?;
     }
+    // Photos recorded before the engine knew place names get theirs now.
+    store.name_places()?;
     Ok(report)
 }
